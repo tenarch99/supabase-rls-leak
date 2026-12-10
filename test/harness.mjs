@@ -1,5 +1,4 @@
-// Minimal Supabase-compatible Postgres: roles + auth.uid() reading the JWT claims
-// the same way PostgREST sets them. Real Postgres (PGlite/WASM), real RLS.
+// Postgres in WASM with the Supabase roles and an auth.uid() stub.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +31,6 @@ export async function boot(upTo) {
   return db;
 }
 
-// Run `fn(query)` as a Supabase client would: role + JWT subject.
 export async function as(db, role, uid, fn) {
   await db.exec(`set role ${role}; select set_config('request.jwt.claim.sub','${uid ?? ''}',false);`);
   try {

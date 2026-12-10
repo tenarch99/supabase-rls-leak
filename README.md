@@ -1,39 +1,32 @@
-# Rescue #1 — Supabase RLS exposing other users' rows
+# supabase-rls-leak
+
+A small Supabase notes app schema that leaks data between users, and the migration that fixes it.
 
 ![before and after test runs](docs/before-after.png)
 
-**Symptom (as the founder would say it):** "Users can see each other's notes" / "my signup table is public".
-**Root cause:** policies written to silence a 403 — `using (true)` on notes, and RLS never enabled on `profiles`, which is also granted to `anon`.
-**Time to diagnose:** minutes. **Fix:** one migration (`supabase/migrations/002_fix_rls.sql`).
+This is a demo I put together to show a bug I keep running into in apps built with Lovable, Bolt and Cursor. It is not a client project.
 
-> This is a self-built demo repo that reproduces a very common AI-builder (Lovable/Bolt/Cursor) failure pattern. It is not a client project.
+## What was wrong
 
-## Before / after (real Postgres via PGlite, real RLS, JWT claims set like PostgREST does)
+When a query returns a 403, the quick fix is `using (true)`. The error goes away, and every logged-in user can now read and delete everyone else's notes. The `profiles` table was worse: RLS was never turned on and `anon` had select on it, so anyone with the public anon key could list every email address.
 
-| Check | Before (001 only) | After (001 + 002) |
-|---|---|---|
-| Alice lists notes | sees Alice **and Bob** | only Alice |
-| Alice deletes Bob's note | **succeeds** | 0 rows affected |
-| Alice inserts a note owned by Bob | **succeeds** | rejected |
-| `anon` reads `profiles` (emails) | **all emails** | nothing |
-| Alice reads `profiles` | everybody's | only her own |
-| Alice's normal app usage | works | works |
+`001_init.sql` is the schema as I found it. `002_fix_rls.sql` is the fix:
 
-Honest note: the original `update` policy was already correct; the test stays as a regression guard.
+- notes: read, insert, update and delete only where `auth.uid() = user_id`, with `with check` on insert and update
+- profiles: RLS on, `anon` revoked, owner-only policies
 
-## Reproduce
+The original update policy was actually fine. The test for it stays in as a guard.
 
-```bash
+## Run it
+
+```
 npm install
-npm run test:broken   # 5 failures  = the leak
-npm test              # 8 passing   = fixed
+npm run test:broken   # only 001 applied, 5 tests fail
+npm test              # 001 + 002, all 8 pass
 ```
 
-## Why it happens
-When a query returns 403/empty, the quickest "fix" is `using (true)`. It makes the error disappear and silently turns the table into a public one for every logged-in user. `anon` + a table without RLS is worse: the anon key ships in the browser bundle by design, so anyone can read the table.
+The tests run against a real Postgres in WASM (PGlite). It has a stub for `auth.uid()` that reads the JWT subject the same way PostgREST does, so row level security is actually enforced.
 
-## Prevent it
-* Policies always compare `auth.uid()` to an owner column; wrap as `(select auth.uid())` for performance.
-* `WITH CHECK` on insert/update so rows can't be created for or handed to someone else.
-* CI check: no table in `public` with `relrowsecurity = false`; no policy containing `using (true)`.
-* Never grant `anon` on tables holding personal data.
+## Checking your own project
+
+Look for `using (true)` in your policies, tables in `public` with RLS switched off, and any grants to `anon` on tables with personal data.

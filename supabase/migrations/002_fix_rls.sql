@@ -28,5 +28,3 @@ create policy "profiles: owner can insert" on public.profiles for insert to auth
 create policy "profiles: owner can update" on public.profiles for update to authenticated
   using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
 
--- Safety net: any future table in public starts with RLS ON.
--- (Supabase: Dashboard > Database > Tables shows RLS status; add this check to CI.)
