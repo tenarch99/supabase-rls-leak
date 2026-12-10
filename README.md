@@ -1,5 +1,7 @@
 # Rescue #1 — Supabase RLS exposing other users' rows
 
+![before and after test runs](docs/before-after.png)
+
 **Symptom (as the founder would say it):** "Users can see each other's notes" / "my signup table is public".
 **Root cause:** policies written to silence a 403 — `using (true)` on notes, and RLS never enabled on `profiles`, which is also granted to `anon`.
 **Time to diagnose:** minutes. **Fix:** one migration (`supabase/migrations/002_fix_rls.sql`).
