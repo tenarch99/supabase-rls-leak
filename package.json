@@ -1,0 +1,14 @@
+{
+  "name": "supabase-rls-rescue",
+  "version": "1.0.0",
+  "description": "Rescue: Supabase RLS exposing other users rows",
+  "scripts": {
+    "test:broken": "node test/run.mjs broken",
+    "test": "node test/run.mjs fixed"
+  },
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  },
+  "private": true
+}
